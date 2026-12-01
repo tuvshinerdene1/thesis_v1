@@ -136,7 +136,16 @@ func _execute_action(action: String) -> void:
 	if action_callable.is_null():
 		print("ERROR: Action callable is null for action: ", action)
 		return
-		
+	# Pick up mechanic
+	if (action == "pick_up"):
+		if (grid_manager.has_leaf_at(character.grid_position)):
+			await action_callable.call()
+			grid_manager.despawn_leaf(character.grid_position)
+			return
+		else:
+			print("ERROR: No leaf at player position. skipping this action.")
+			return
+	
 	await action_callable.call()
 	print("Finished action: ", action)
 

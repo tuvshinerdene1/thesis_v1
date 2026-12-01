@@ -25,10 +25,12 @@ const DIRECTION_ANGLES = {
 @onready var visual_pivot: Node3D = $VisualPivot
 @onready var mesh_instance: MeshInstance3D = $VisualPivot/Model
 
+
 # Grid position tracking
 var grid_position: Vector2i = Vector2i.ZERO
 var current_direction: Direction = Direction.EAST
 var is_moving: bool = false
+var has_leaf: bool = false
 
 func initialize_at_grid(start_grid_pos: Vector2i, start_dir: Direction = Direction.EAST, tile_size: float = 1.0):
 	grid_position = start_grid_pos
@@ -69,6 +71,11 @@ func turn_right() -> void:
 	# cycle direction clockwise
 	current_direction = (current_direction + 1) % 4 as Direction
 	_animate_rotation()
+
+func pick_up()->void:
+	if is_moving:
+		return
+	has_leaf = not has_leaf
 
 #-----------------------------
 # SENSOR & HELPER FUNCTIONS

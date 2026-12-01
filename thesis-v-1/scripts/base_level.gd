@@ -100,8 +100,6 @@ func _setup_win_ui() -> void:
 	next_level_button.custom_minimum_size = Vector2(180, 40)
 	next_level_button.pressed.connect(_on_next_level_pressed)
 	vbox.add_child(next_level_button)
-
-
 func _setup_camera() -> void:
 	level_camera = get_viewport().get_camera_3d()
 	if level_camera == null:
@@ -109,8 +107,6 @@ func _setup_camera() -> void:
 		add_child(level_camera)
 	_reset_camera_to_default()
 	level_camera.make_current()
-
-
 func _reset_camera_to_default() -> void:
 	if camera_orbit_tween and camera_orbit_tween.is_valid():
 		camera_orbit_tween.kill()

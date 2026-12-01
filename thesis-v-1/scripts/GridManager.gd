@@ -7,7 +7,7 @@ var tree_material: StandardMaterial3D
 var leaf_material: StandardMaterial3D
 var coin_material: StandardMaterial3D
 
-var active_grid_objects: Dictionary = {}
+var active_grid_objects: Dictionary = {} #Vector2i -> {"type":String, "node":Node3D}
 
 func _ready():
 	tree_material = StandardMaterial3D.new()
@@ -34,25 +34,28 @@ func load_level(level: LevelData, character: GridCharacter):
 			var world_pos = Vector3(x * tile_size, tile_size*0.5, y * tile_size)
 			
 			if cell_type == 1: # Tree / obstacle
-				_spawn_colored_cube(world_pos, tree_material)
-				active_grid_objects[grid_pos] = "tree"
+				var node = _spawn_colored_cube(world_pos, tree_material)
+				active_grid_objects[grid_pos] = {"type":"tree", "node":node}
 			elif cell_type == 2:
-				_spawn_colored_cube(world_pos, leaf_material)
-				active_grid_objects[grid_pos] = "leaf"
+				var node = _spawn_colored_cube(world_pos, leaf_material)
+				active_grid_objects[grid_pos] = {"type":"leaf", "node":node}
 			elif cell_type == 3:
-				_spawn_colored_cube(world_pos, coin_material)
-				active_grid_objects [grid_pos] = "coin"
+				var node = _spawn_colored_cube(world_pos, coin_material)
+				active_grid_objects [grid_pos] = {"type":"coin", "node":node}
 	# initialize character position from level data 
 	character.initialize_at_grid(level.start_position, level.start_direction, tile_size)
 	
 	
-func _spawn_tile_model(scene:PackedScene, pos:Vector3):
+func _spawn_tile_model(scene:PackedScene, pos:Vector3) -> Node3D:
 	if scene:
 		var instance = scene.instantiate()
 		add_child(instance)
 		instance.global_position = pos
+		return instance
+	return null
+		
 
-func _spawn_colored_cube(pos:Vector3, material: StandardMaterial3D):
+func _spawn_colored_cube(pos:Vector3, material: StandardMaterial3D) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	var box_mesh = BoxMesh.new()
 	
@@ -62,15 +65,35 @@ func _spawn_colored_cube(pos:Vector3, material: StandardMaterial3D):
 	mesh_instance.mesh = box_mesh
 	add_child(mesh_instance)
 	mesh_instance.global_position = pos	
-		
+	return mesh_instance
+	
+func despawn_leaf(pos:Vector2i):
+	if not has_leaf_at(pos):
+		return
+	
+	var entry = active_grid_objects.get(pos, null)
+	if entry is Dictionary:
+		var node = entry.get("node", null)
+		if node is Node and is_instance_valid(node):
+			node.queue_free()
+	active_grid_objects.erase(pos)
+			
 #----------------
 #Sensor API
 #----------------
-func is_tree_at(pos:Vector2i):
-	return active_grid_objects.get(pos, "") == "tree"
+func _get_object_type_at(pos:Vector2i) -> String:
+	var entry = active_grid_objects.get(pos, null)
+	if entry is Dictionary:
+		return entry.get("type", "")
+	if entry is String:
+		return entry
+	return ""
 	
-func has_leaf_at(pos:Vector2i):
-	return active_grid_objects.get(pos, "") == "leaf"
+func is_tree_at(pos:Vector2i) -> bool:
+	return _get_object_type_at(pos) == "tree"
 	
-func has_coin_at(pos: Vector2i):
-	return active_grid_objects.get(pos, "") == "coin"
+func has_leaf_at(pos:Vector2i) -> bool:
+	return _get_object_type_at(pos) == "leaf"
+	
+func has_coin_at(pos: Vector2i) -> bool:
+	return _get_object_type_at(pos) == "coin"
