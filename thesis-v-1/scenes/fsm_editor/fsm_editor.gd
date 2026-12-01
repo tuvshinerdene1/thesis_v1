@@ -1,4 +1,3 @@
-# fsm_editor.gd
 extends Control
 
 signal fsm_executed(states: Array[FSMState], start_state_name: String)
@@ -10,6 +9,7 @@ signal fsm_executed(states: Array[FSMState], start_state_name: String)
 
 var states: Array[FSMState] = []
 var selected_state_index: int = -1
+var selected_rule_index: int = 0
 var start_state_name = ""
 
 @onready var state_item_list: ItemList = $HBoxContainer/LeftPanel/StateItemList
@@ -18,11 +18,12 @@ var start_state_name = ""
 @onready var play_button: Button = $PlayButton
 @onready var add_state_button: Button = $HBoxContainer/LeftPanel/HBoxContainer/AddButton
 @onready var delete_state_button: Button = $HBoxContainer/LeftPanel/HBoxContainer/DeleteButton
-@onready var set_start_button: Button =  $HBoxContainer/LeftPanel/HBoxContainer/SetAsStartButton
+@onready var set_start_button: Button = $HBoxContainer/LeftPanel/HBoxContainer/SetAsStartButton
 @onready var add_rule_button: Button = $HBoxContainer/RightPanel/AddRuleButton
 
 @onready var rename_state_input: LineEdit = $HBoxContainer/LeftPanel/HBoxContainer2/LineEdit
 @onready var rename_state_button: Button = $HBoxContainer/LeftPanel/HBoxContainer2/Button
+
 
 func _ready() -> void:
 	play_button.pressed.connect(_on_play_pressed)
@@ -50,7 +51,7 @@ func _on_play_pressed() -> void:
 	if not states[0].rules.is_empty():
 		states[0].rules[0].printRule()
 	fsm_executed.emit(states, start_state_name)
-	
+
 
 # create state
 func _on_add_state_pressed() -> void:
@@ -58,35 +59,29 @@ func _on_add_state_pressed() -> void:
 	new_state.state_name = "State_" + str(states.size() + 1)
 	states.append(new_state)
 	if states.size() == 1:
-		start_state_name = states[selected_state_index].state_name
-		
+		start_state_name = states[0].state_name
+
 	_refresh_state_list()
 
-## delete state
-#func _on_delete_state_pressed() -> void:
-	#if selected_state_index < 0 or selected_state_index >= states.size():
-		#return
-	#states.remove_at(selected_state_index)
-	#selected_state_index = -1
-	#_refresh_state_list()
-	#for child in rules_row_container.get_children():
-		#child.queue_free()
 
 # refresh state ui
 func _refresh_state_list() -> void:
 	print("refreshed state list")
 	state_item_list.clear()
-	for i in range (states.size()):
+	for i in range(states.size()):
 		var state = states[i]
 		var display_text = state.state_name
 		if state.state_name == start_state_name:
 			display_text += " (Start)"
 		state_item_list.add_item(display_text)
 
+
 func _on_state_item_selected(index: int) -> void:
 	selected_state_index = index
+	selected_rule_index = 0
 	rename_state_input.text = states[index].state_name
 	_populate_rule_editor(states[index])
+
 
 func _on_delete_state_pressed() -> void:
 	if selected_state_index < 0 or selected_state_index >= states.size():
@@ -96,22 +91,57 @@ func _on_delete_state_pressed() -> void:
 		start_state_name = ""
 	states.remove_at(selected_state_index)
 	selected_state_index = -1
+	selected_rule_index = 0
 	rename_state_input.text = ""
 	_refresh_state_list()
 	for child in rules_row_container.get_children():
 		child.queue_free()
+
+
 func _populate_rule_editor(state: FSMState) -> void:
 	for child in rules_row_container.get_children():
 		child.queue_free()
 
 	rules_row_container.add_theme_constant_override("separation", 12)
 
+	if state == null or state.rules.is_empty():
+		selected_rule_index = 0
+		return
+
+	selected_rule_index = clampi(selected_rule_index, 0, state.rules.size() - 1)
+
+	# --- Rule Number Selector Buttons ---
+	var selector_hbox := HBoxContainer.new()
+	selector_hbox.add_theme_constant_override("separation", 6)
+
+	var selector_label := Label.new()
+	selector_label.text = "Rules:"
+	selector_hbox.add_child(selector_label)
+
+	var btn_group := ButtonGroup.new()
 	for i in range(state.rules.size()):
-		var rule = state.rules[i]
-		_create_rule_row_ui(rule, i)
-		if i < state.rules.size() - 1:
-			var sep := HSeparator.new()
-			rules_row_container.add_child(sep)
+		var num_btn := RuleSlotButton.new()
+		num_btn.slot_index = i
+		num_btn.text = str(i + 1)
+		num_btn.toggle_mode = true
+		num_btn.button_group = btn_group
+		num_btn.button_pressed = (i == selected_rule_index)
+		num_btn.custom_minimum_size = Vector2(28, 28)
+		num_btn.tooltip_text = "View Rule #%d (or drop a rule here to move)" % (i + 1)
+
+		var target_idx := i
+		num_btn.pressed.connect(func():
+			selected_rule_index = target_idx
+			_populate_rule_editor(state)
+		)
+		num_btn.rule_dropped_on_slot.connect(_on_rule_reordered)
+
+		selector_hbox.add_child(num_btn)
+
+	rules_row_container.add_child(selector_hbox)
+
+	# --- Show Only the Selected Rule Card ---
+	_create_rule_row_ui(state.rules[selected_rule_index], selected_rule_index)
 
 
 func _make_rule_card_style() -> StyleBoxFlat:
@@ -125,6 +155,8 @@ func _make_rule_card_style() -> StyleBoxFlat:
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 	return style
+
+
 func _create_rule_row_ui(rule: FSMRule, rule_index: int) -> void:
 	var card := RuleCard.new()
 	card.rule_index = rule_index
@@ -135,18 +167,43 @@ func _create_rule_row_ui(rule: FSMRule, rule_index: int) -> void:
 	card_vbox.add_theme_constant_override("separation", 6)
 	card.add_child(card_vbox)
 
-	# --- Rule Header (Rule # + Delete button) ---
+	# --- Rule Header (Rule # + Move Up/Down + Delete button) ---
 	var header_hbox := HBoxContainer.new()
+	header_hbox.add_theme_constant_override("separation", 4)
+
 	var rule_label := Label.new()
 	rule_label.text = "Rule #%d" % (rule_index + 1)
 	rule_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_hbox.add_child(rule_label)
 
+	var rule_count := states[selected_state_index].rules.size() if selected_state_index >= 0 and selected_state_index < states.size() else 0
+
+	var move_up_btn := Button.new()
+	move_up_btn.text = "Up"
+	move_up_btn.disabled = rule_index <= 0
+	move_up_btn.tooltip_text = "Move rule up (higher priority)"
+	move_up_btn.pressed.connect(func():
+		_on_rule_reordered(rule_index, rule_index - 1)
+	)
+	header_hbox.add_child(move_up_btn)
+
+	var move_down_btn := Button.new()
+	move_down_btn.text = "Down"
+	move_down_btn.disabled = rule_index >= rule_count - 1
+	move_down_btn.tooltip_text = "Move rule down (lower priority)"
+	move_down_btn.pressed.connect(func():
+		_on_rule_reordered(rule_index, rule_index + 1)
+	)
+	header_hbox.add_child(move_down_btn)
+
 	var delete_btn := Button.new()
 	delete_btn.text = "Delete Rule"
 	delete_btn.pressed.connect(func():
 		if selected_state_index >= 0 and selected_state_index < states.size():
-			states[selected_state_index].rules.remove_at(rule_index)
+			var rules := states[selected_state_index].rules
+			rules.remove_at(rule_index)
+			if selected_rule_index >= rules.size():
+				selected_rule_index = max(0, rules.size() - 1)
 			_populate_rule_editor(states[selected_state_index])
 	)
 	header_hbox.add_child(delete_btn)
@@ -341,18 +398,25 @@ func _create_rule_row_ui(rule: FSMRule, rule_index: int) -> void:
 	row_hbox.add_child(target_box)
 
 	rules_row_container.add_child(card)
+
+
 func _on_add_rule_pressed() -> void:
-	if selected_state_index < 0:
+	if selected_state_index < 0 or selected_state_index >= states.size():
 		return
 	var new_rule = FSMRule.new()
-	states[selected_state_index].rules.append(new_rule)
+	var rules := states[selected_state_index].rules
+	rules.append(new_rule)
+	selected_rule_index = rules.size() - 1
 	_populate_rule_editor(states[selected_state_index])
 
+
 func _on_set_start_state_pressed() -> void:
-	if selected_state_index < 0:
+	if selected_state_index < 0 or selected_state_index >= states.size():
 		return
 	start_state_name = states[selected_state_index].state_name
-	_refresh_state_list()	
+	_refresh_state_list()
+
+
 func _on_rename_state_pressed() -> void:
 	if selected_state_index < 0 or selected_state_index >= states.size():
 		return
@@ -392,6 +456,24 @@ func _on_rename_state_pressed() -> void:
 	_refresh_state_list()
 	state_item_list.select(selected_state_index)
 	_populate_rule_editor(state)
+
+
+class RuleSlotButton extends Button:
+	signal rule_dropped_on_slot(from_idx: int, to_idx: int)
+
+	var slot_index: int = -1
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		return typeof(data) == TYPE_DICTIONARY and data.get("type") == "fsm_rule"
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		if typeof(data) != TYPE_DICTIONARY or data.get("type") != "fsm_rule":
+			return
+		var from_idx: int = data.get("from_index", -1)
+		if from_idx >= 0 and slot_index >= 0 and from_idx != slot_index:
+			rule_dropped_on_slot.emit(from_idx, slot_index)
+
+
 class RuleCard extends PanelContainer:
 	signal rule_reordered(from_idx: int, to_idx: int)
 
@@ -429,7 +511,7 @@ class RuleCard extends PanelContainer:
 		return {"type": "fsm_rule", "from_index": rule_index}
 
 	func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
-		var valid :bool= typeof(data) == TYPE_DICTIONARY and data.get("type") == "fsm_rule"
+		var valid: bool = typeof(data) == TYPE_DICTIONARY and data.get("type") == "fsm_rule"
 		if valid:
 			var insert_before := at_position.y < size.y * 0.5
 			_show_drop_indicator(insert_before)
@@ -467,6 +549,8 @@ class RuleCard extends PanelContainer:
 	func _hide_drop_indicator() -> void:
 		if _drop_line:
 			_drop_line.visible = false
+
+
 func _on_rule_reordered(from_idx: int, to_idx: int) -> void:
 	if selected_state_index < 0 or selected_state_index >= states.size():
 		return
@@ -482,5 +566,6 @@ func _on_rule_reordered(from_idx: int, to_idx: int) -> void:
 	var moved_rule: FSMRule = rules[from_idx]
 	rules.remove_at(from_idx)
 	rules.insert(to_idx, moved_rule)
+	selected_rule_index = to_idx
 
 	_populate_rule_editor(states[selected_state_index])
