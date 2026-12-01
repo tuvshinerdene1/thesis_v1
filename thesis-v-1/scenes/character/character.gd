@@ -75,7 +75,18 @@ func turn_right() -> void:
 func pick_up()->void:
 	if is_moving:
 		return
-	has_leaf = not has_leaf
+	if has_leaf:
+		print("already has leaf!")
+		return
+	has_leaf = true
+
+func put_down()->void:
+	if is_moving:
+		return
+	if not has_leaf:
+		print("doesnt have leaf")
+		return
+	has_leaf = true
 
 #-----------------------------
 # SENSOR & HELPER FUNCTIONS

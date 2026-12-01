@@ -6,7 +6,8 @@ static func get_all_actions() -> Array[String]:
 		"move_forward",
 		"turn_left",
 		"turn_right",
-		"pick_up"
+		"pick_up",
+		"put_down"
 	]
 
 # Static helper or resource registry that returns a Callable for any action string
@@ -34,7 +35,9 @@ static func get_action_callable(action_name: String, character: GridCharacter, g
 		"pick_up":
 			return func():
 				character.pick_up()
-				
+		"put_down":
+			return func():
+				character.put_down()
 		_:
 			return func():
 				print("Unknown action: ", action_name)

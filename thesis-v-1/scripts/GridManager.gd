@@ -69,6 +69,7 @@ func _spawn_colored_cube(pos:Vector3, material: StandardMaterial3D) -> MeshInsta
 	
 func despawn_leaf(pos:Vector2i):
 	if not has_leaf_at(pos):
+		print("no leaf at ",pos)
 		return
 	
 	var entry = active_grid_objects.get(pos, null)
@@ -77,6 +78,15 @@ func despawn_leaf(pos:Vector2i):
 		if node is Node and is_instance_valid(node):
 			node.queue_free()
 	active_grid_objects.erase(pos)
+
+func spawn_leaf(pos:Vector2i)->void:
+	if has_leaf_at(pos):
+		print("already leaf at ",pos)
+		return
+		
+	var world_pos = Vector3(pos.x * tile_size, tile_size*0.5, pos.y * tile_size)
+	var node = _spawn_colored_cube(world_pos, leaf_material)
+	active_grid_objects[pos] = {"type":"leaf", "node":node}
 			
 #----------------
 #Sensor API

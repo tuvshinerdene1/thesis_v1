@@ -15,7 +15,7 @@ func _build_default_level_2_data() -> LevelData:
 	data.start_direction = GridCharacter.Direction.EAST
 	data.grid_data = [
 		[1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-		[1, 0, 0, 0, 0, 0, 0, 2, 0, 1],
+		[1, 0, 0, 2, 0, 0, 0, 0, 0, 1],
 		[1, 0, 0, 0, 0, 0, 0, 2, 0, 1],
 		[1, 0, 0, 0, 0, 0, 2, 0, 0, 1],
 		[1, 0, 0, 0, 0, 2, 0, 0, 0, 1],
