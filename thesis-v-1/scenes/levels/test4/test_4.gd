@@ -1,7 +1,6 @@
 # level1_refactored.gd
 extends BaseLevel
 
-
 func _ready() -> void:
 	if level_data == null:
 		level_data = _build_default_level_2_data()

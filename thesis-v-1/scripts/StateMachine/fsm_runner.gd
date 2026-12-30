@@ -100,8 +100,9 @@ func _evaluate_conditions(clauses: Array[ConditionClause]) -> bool:
 
 	# AND binds tighter than OR: (c0 AND c1) OR (c2 AND c3)
 	var current_and_group: bool = _evaluate_single_clause(clauses[0])
+	var clauses_size = clauses.size()
 
-	for i in range(clauses.size() - 1):
+	for i in range(clauses_size - 1):
 		var connector := clauses[i].logic_with_next.to_upper()
 		var next_val: bool = _evaluate_single_clause(clauses[i + 1])
 
